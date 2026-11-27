@@ -51,8 +51,18 @@ function trafficSource() {
   }
 }
 
+// 빚탈길(라이트하우스 현암 블로그) 링크로 들어온 방문 — ?utm_source=bittalgil
+// 시트·텔레그램 '유입페이지'에 '빚탈길'로 찍히게 한다(이사님 요청 11/27).
+const BITTALGIL = '빚탈길';
+function isBittalgil() {
+  try {
+    return (new URLSearchParams(location.search).get('utm_source') || '').trim().toLowerCase() === 'bittalgil';
+  } catch (e) { return false; }
+}
+
 // 현재 페이지 판별
 function landingPage() {
+  if (isBittalgil()) return BITTALGIL;
   try {
     const path = decodeURIComponent(location.pathname).toLowerCase().replace(/\.html$/, '');
     if (path.includes('카페') || path.includes('cafe')) return '카페';
@@ -67,6 +77,7 @@ function landingPage() {
 // 시트에 기록할 유입페이지
 // 서브페이지에서 제출 → 그 페이지 / 메인에서 제출 → 최초 진입 페이지 유지(내부 이동 시 유실 방지)
 function formPage() {
+  try { if (sessionStorage.getItem('hy_land') === BITTALGIL) return BITTALGIL; } catch (e) {}
   const cur = landingPage();
   if (cur !== '메인') return cur;
   try { return sessionStorage.getItem('hy_land') || '메인'; } catch (e) { return '메인'; }
@@ -75,7 +86,11 @@ function formPage() {
 // 최초 진입 시점의 유입경로 + 유입페이지를 세션에 저장(이후 이동해도 유지)
 function captureSource() {
   try {
-    if (!sessionStorage.getItem('hy_src')) {
+    // 빚탈길 링크로 들어오면 앞서 다른 경로로 들어왔던 기록이 있어도 빚탈길로 덮는다
+    if (isBittalgil()) {
+      sessionStorage.setItem('hy_src', trafficSource());
+      sessionStorage.setItem('hy_land', BITTALGIL);
+    } else if (!sessionStorage.getItem('hy_src')) {
       sessionStorage.setItem('hy_src', trafficSource());
       sessionStorage.setItem('hy_land', landingPage());
     }
@@ -90,11 +105,16 @@ function storedLanding() {
 
 // 접수 전송. 실패하면 예외를 던진다 —
 // 예전 no-cors 방식은 응답을 못 읽어 전송이 죽어도 "접수 완료"가 떴다. 그 침묵을 없앤다.
+// DB방·시트에 찍히는 유입페이지 이름. /블로그 로 들어온 접수는 '빚탈길'로 표기(2026-11-27 이사님 요청).
+// 완료 페이지 주소(?from=)는 전환 설정에 쓰일 수 있어 그대로 둔다.
+const LANDING_LABEL = { '블로그': '빚탈길' };
+
 async function sendToSheet(data) {
+  const landing = LANDING_LABEL[data.landing] || data.landing;
   const r = await fetch(CONSULT_ENDPOINT, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...data, elapsed: Date.now() - FORM_READY_AT }),
+    body: JSON.stringify({ ...data, landing, elapsed: Date.now() - FORM_READY_AT }),
   });
   if (!r.ok) throw new Error('consult ' + r.status);
   const out = await r.json().catch(() => ({}));
