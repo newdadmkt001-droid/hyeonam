@@ -83,6 +83,8 @@ const out = path.join(root, 'column');
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 
+// 홈 칸에 보여 줄 글
+const FEATURE = ['choegeun-daechul-3gaewol', 'geumji-myeongryeong-gigak', 'chaegwonja-jiphoe-bulcham'].map((s) => posts.find((p) => p.slug === s)).filter(Boolean);
 const shown = STAGES.filter((s) => posts.some((p) => p.stage === s[0]));
 fs.writeFileSync(path.join(out, 'index.html'), head({
   title: '개인회생·파산 칼럼 | 법무법인 현암',
@@ -97,7 +99,9 @@ fs.writeFileSync(path.join(out, 'index.html'), head({
 
 for (const p of posts) {
   const url = `${SITE}/column/${p.slug}`;
-  const rel = [...posts.filter((x) => x !== p && x.stage === p.stage), ...posts.filter((x) => x.stage !== p.stage)].slice(0, 3);
+  // 같은 단계 안에서 다음 글 3편을 돌아가며 잇는다(모든 글이 다른 글에서 링크를 받게)
+  const same = posts.filter((x) => x.stage === p.stage), at = same.indexOf(p);
+  const rel = [...same.slice(at + 1), ...same.slice(0, at), ...posts.filter((x) => x.stage !== p.stage)].slice(0, 3);
   const person = { '@type': 'Person', '@id': `${SITE}/#lawyer-jeongchanghee`, name: p.reviewer, jobTitle: "변호사", worksFor: { '@id': `${SITE}/#organization` } };
   const day = p.updated || p.published;
   fs.writeFileSync(path.join(out, `${p.slug}.html`), head({
@@ -118,7 +122,7 @@ ${rel.length ? `<div class="cl-rel"><h3>이어서 볼 글</h3><ul>${rel.map((r) 
 
 // 홈: 자주 묻는 질문 아래 칸 + 모바일 메뉴 + CSS. 표식 사이만 바꾼다(여러 번 돌려도 같음).
 let h = home.replace(/<!-- COLUMN:START -->[\s\S]*?<!-- COLUMN:END -->\n\n/g, '');
-const block = `<!-- COLUMN:START -->\n<section class="cl-home section" id="column"><div class="cl-in"><div><h2>개인회생 칼럼</h2><p>상담에서 자주 나오는 질문에 답한 글입니다.</p><a class="cl-pill" href="/column">칼럼 전체 보기</a></div><ul class="cl-rows">${posts.slice(0, 3).map(row).join('')}</ul></div></section>\n<!-- COLUMN:END -->\n\n`;
+const block = `<!-- COLUMN:START -->\n<section class="cl-home section" id="column"><div class="cl-in"><div><h2>개인회생 칼럼</h2><p>상담에서 자주 나오는 질문에 답한 글입니다.</p><a class="cl-pill" href="/column">칼럼 전체 보기</a></div><ul class="cl-rows">${FEATURE.map(row).join('')}</ul></div></section>\n<!-- COLUMN:END -->\n\n`;
 const mark = '\n<!-- ================= ⑪ 오시는 길 ====';
 if (h.split(mark).length !== 2) throw new Error('홈 삽입 위치를 찾지 못함');
 h = h.replace(mark, '\n' + block + mark.slice(1));
